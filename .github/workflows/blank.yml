@@ -1,8 +1,5 @@
-name: Build APK
-on:
-  push:
-    branches: [main, master]
-  workflow_dispatch:
+name: APK
+on: [push, workflow_dispatch]
 permissions:
   contents: write
 jobs:
@@ -11,303 +8,322 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: "8.9" }
-      - name: Create project
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Files
         run: |
-          mkdir -p app/src/main/assets app/src/main/java/com/example/djvureader
-          cat > settings.gradle.kts <<'EOF'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          rootProject.name = "DjvuReader"
-          include(":app")
-          EOF
-          cat > build.gradle.kts <<'EOF'
-          plugins {
-              id("com.android.application") version "8.5.2" apply false
-              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
-          }
-          EOF
-          printf 'android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2g\n' > gradle.properties
-          cat > app/build.gradle.kts <<'EOF'
-          plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
-          android {
-              namespace = "com.example.djvureader"
-              compileSdk = 34
-              defaultConfig { applicationId = "com.example.djvureader"; minSdk = 24; targetSdk = 34; versionCode = 1; versionName = "1.0" }
-              compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-              kotlinOptions { jvmTarget = "17" }
-          }
-          EOF
-          cat > app/src/main/AndroidManifest.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application android:label="DjVu Читалка" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                      <intent-filter>
-                          <action android:name="android.intent.action.VIEW"/>
-                          <category android:name="android.intent.category.DEFAULT"/>
-                          <category android:name="android.intent.category.BROWSABLE"/>
-                          <data android:scheme="content"/><data android:scheme="file"/>
-                          <data android:mimeType="image/vnd.djvu"/><data android:mimeType="image/x-djvu"/>
-                          <data android:mimeType="application/x-djvu"/><data android:mimeType="application/djvu"/>
-                      </intent-filter>
-                      <intent-filter>
-                          <action android:name="android.intent.action.VIEW"/>
-                          <category android:name="android.intent.category.DEFAULT"/>
-                          <category android:name="android.intent.category.BROWSABLE"/>
-                          <data android:scheme="content"/><data android:scheme="file"/>
-                          <data android:mimeType="*/*"/>
-                          <data android:pathPattern=".*\\.djvu"/><data android:pathPattern=".*\\.djv"/>
-                          <data android:pathPattern=".*\\..*\\.djvu"/><data android:pathPattern=".*\\..*\\..*\\.djvu"/>
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-          cat > app/src/main/java/com/example/djvureader/MainActivity.kt <<'EOF'
-          package com.example.djvureader
+          cat > build.sh <<'LUMEN_SH'
+          set -e
+          R=$PWD
+          # Открытый движок клонирования голоса (Apache 2.0), зафиксированная версия
+          git clone -q https://github.com/cdyUuu/MOSS-TTS-Nano-Android up
+          cd up
+          git checkout -q 3abe6f50d428783cf0f613b7c089d206df3b5eec
 
-          import android.app.Activity
-          import android.content.Intent
+          H=$(ls "$R"/*.html | grep -v '/voice.html$' | head -n1)
+          [ -n "$H" ] || { echo "Загрузите HTML-файл Lumen в корень репозитория"; exit 1; }
+          cat "$H" "$R/voice.html" > app/src/main/assets/lumen.html
+          cp "$R/ReaderActivity.kt" app/src/main/java/com/mosstts/app/
+          sed -i 's/>MOSS TTS Nano</>Lumen</' app/src/main/res/values*/strings.xml
+
+          python3 - <<'PY'
+          def patch(path, old, new):
+              text = open(path, encoding='utf-8').read()
+              assert old in text, path
+              open(path, 'w', encoding='utf-8').write(text.replace(old, new, 1))
+
+          m = 'app/src/main/AndroidManifest.xml'
+          s = open(m, encoding='utf-8').read()
+          launcher = s[s.index('<intent-filter>'):s.index('</intent-filter>') + len('</intent-filter>')]
+          patch(m, launcher, '')
+          patch(m, '<activity', '<activity android:name=".ReaderActivity" android:exported="true" '
+                'android:theme="@style/Theme.MossTTS" '
+                'android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">'
+                + launcher + '</activity>\n        <activity')
+          # не превращать числа и знаки в русском тексте в китайские слова
+          patch('app/src/main/java/com/mosstts/app/engine/TextNormalizer.kt',
+                'if (text.isBlank()) return text',
+                'if (text.isBlank() || !containsCJK(text)) return text.trim()')
+          PY
+
+          [ "$1" = "prepare" ] && exit 0
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "$R/Lumen.apk"
+          LUMEN_SH
+          cat > ReaderActivity.kt <<'LUMEN_KT'
+          package com.mosstts.app
+
+          import android.Manifest
+          import android.annotation.SuppressLint
+          import android.content.pm.PackageManager
+          import android.media.AudioFormat
+          import android.media.AudioRecord
+          import android.media.MediaPlayer
+          import android.media.MediaRecorder
+          import android.media.PlaybackParams
           import android.net.Uri
           import android.os.Bundle
-          import android.provider.OpenableColumns
-          import android.webkit.*
+          import android.webkit.JavascriptInterface
+          import android.webkit.ValueCallback
+          import android.webkit.WebChromeClient
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+          import androidx.activity.ComponentActivity
+          import androidx.activity.OnBackPressedCallback
+          import androidx.activity.result.ActivityResultLauncher
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.lifecycle.lifecycleScope
+          import com.mosstts.app.data.ModelDownloader
+          import kotlinx.coroutines.*
+          import kotlinx.coroutines.flow.launchIn
+          import kotlinx.coroutines.flow.onEach
+          import kotlinx.coroutines.sync.Mutex
+          import kotlinx.coroutines.sync.withLock
+          import org.json.JSONObject
+          import java.io.File
+          import java.io.ObjectInputStream
+          import java.io.ObjectOutputStream
 
-          class MainActivity : Activity() {
+          private const val RATE = 48000
+
+          @SuppressLint("SetJavaScriptEnabled", "MissingPermission")
+          class ReaderActivity : ComponentActivity() {
               private lateinit var web: WebView
-              private var pending: Uri? = null
-              private var cb: ValueCallback<Array<Uri>>? = null
+              private val engine get() = (application as MossTTSApp).modelManager
+              private val loader by lazy { ModelDownloader(this) }
+              private val voice by lazy { File(filesDir, "my_voice.codes") }
+              private val lock = Mutex()
+              private val cache = HashMap<String, Deferred<File?>>()
+              private var speech: Job? = null
+              private var player: MediaPlayer? = null
+              @Volatile private var recording = false
+              private var downloading = false
+              private var message = ""
+              private var files: ValueCallback<Array<Uri>>? = null
 
-              inner class Bridge {
-                  @JavascriptInterface
-                  fun pendingName(): String {
-                      val u = pending ?: return ""
-                      contentResolver.query(u, null, null, null, null)?.use {
-                          if (it.moveToFirst()) {
-                              val i = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                              if (i >= 0) return it.getString(i)
-                          }
-                      }
-                      return u.lastPathSegment ?: "book.djvu"
+              private val picker: ActivityResultLauncher<String> =
+                  registerForActivityResult(ActivityResultContracts.GetMultipleContents()) {
+                      files?.onReceiveValue(it.toTypedArray())
+                      files = null
                   }
-              }
+              private val mic: ActivityResultLauncher<String> =
+                  registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) toggleRecord() }
 
-              override fun onCreate(s: Bundle?) {
-                  super.onCreate(s)
-                  pending = intent?.data
+              override fun onCreate(saved: Bundle?) {
+                  super.onCreate(saved)
                   web = WebView(this)
-                  setContentView(web)
+                  web.keepScreenOn = true
                   web.settings.javaScriptEnabled = true
                   web.settings.domStorageEnabled = true
-                  web.addJavascriptInterface(Bridge(), "Android")
-                  web.webViewClient = object : WebViewClient() {
-                      override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
-                          val p = r.url.path ?: "/"
-                          if (p == "/file") {
-                              val u = pending ?: return null
-                              return WebResourceResponse("application/octet-stream", null, contentResolver.openInputStream(u))
-                          }
-                          val n = if (p == "/") "index.html" else p.trimStart('/')
-                          return try {
-                              val mime = if (n.endsWith(".js")) "application/javascript" else "text/html"
-                              WebResourceResponse(mime, "utf-8", assets.open(n))
-                          } catch (e: Exception) { null }
-                      }
-                  }
+                  web.addJavascriptInterface(Bridge(), "Voice")
+                  web.webViewClient = WebViewClient()
                   web.webChromeClient = object : WebChromeClient() {
-                      override fun onShowFileChooser(w: WebView, c: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
-                          cb?.onReceiveValue(null); cb = c
-                          val i = Intent(Intent.ACTION_GET_CONTENT).apply {
-                              addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
-                              putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                          }
-                          startActivityForResult(i, 1)
+                      override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                          files?.onReceiveValue(null)
+                          files = callback
+                          picker.launch("*/*")
                           return true
                       }
                   }
-                  web.loadUrl("https://app.local/")
+                  setContentView(web)
+                  val page = assets.open("lumen.html").bufferedReader().use { it.readText() }
+                  web.loadDataWithBaseURL("https://lumen.local/", page, "text/html", "utf-8", null)
+                  onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+                      override fun handleOnBackPressed() {
+                          web.evaluateJavascript("document.body.classList.contains('s')?sheet():B?back():'exit'") {
+                              if (it == "\"exit\"") finish()
+                          }
+                      }
+                  })
               }
 
-              override fun onNewIntent(i: Intent) {
-                  super.onNewIntent(i)
-                  pending = i.data
-                  web.loadUrl("https://app.local/")
+              private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
+
+              private fun push(text: String = message) {
+                  message = text
+                  val state = JSONObject()
+                      .put("model", !downloading && loader.isModelReady() && loader.isVoiceCloneReady())
+                      .put("voice", voice.exists())
+                      .put("rec", recording)
+                      .put("msg", text)
+                  js("vState($state)")
               }
 
-              @Deprecated("Deprecated in Java")
-              override fun onActivityResult(rc: Int, res: Int, d: Intent?) {
-                  if (rc == 1) {
-                      val r: Array<Uri>? = if (res == RESULT_OK && d != null) {
-                          d.clipData?.let { c -> Array(c.itemCount) { c.getItemAt(it).uri } } ?: d.data?.let { arrayOf(it) }
-                      } else null
-                      cb?.onReceiveValue(r); cb = null
+              private fun download() {
+                  if (downloading) return
+                  downloading = true
+                  lifecycleScope.launch {
+                      push("Скачиваю модель, не закрывайте приложение…")
+                      val progress = loader.progress.onEach { p ->
+                          if (p != null) push("Скачиваю файл ${p.currentFileIndex + 1} из ${p.totalFiles}…")
+                      }.launchIn(this)
+                      val ok = loader.downloadAll("none") || loader.downloadAll("hf_mirror")
+                      progress.cancel()
+                      downloading = false
+                      push(if (ok) "" else "Не удалось скачать. Проверьте интернет и нажмите ещё раз.")
                   }
               }
 
-              @Deprecated("Deprecated in Java")
-              override fun onBackPressed() {
-                  web.evaluateJavascript("(window.goBack&&window.goBack())") { if (it != "true") super.onBackPressed() }
+              private fun capture(): FloatArray {
+                  val rec = AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, RATE)
+                  val out = FloatArray(RATE * 15)
+                  val buf = ShortArray(RATE / 10)
+                  var n = 0
+                  try {
+                      rec.startRecording()
+                      while (recording && n < out.size) {
+                          val read = rec.read(buf, 0, minOf(buf.size, out.size - n))
+                          if (read <= 0) break
+                          for (i in 0 until read) out[n++] = buf[i] / 32768f
+                      }
+                  } catch (_: Exception) {
+                  } finally {
+                      rec.release()
+                  }
+                  return out.copyOf(n)
+              }
+
+              private fun toggleRecord() {
+                  if (recording) {
+                      recording = false
+                      return
+                  }
+                  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      mic.launch(Manifest.permission.RECORD_AUDIO)
+                      return
+                  }
+                  stopSpeech()
+                  recording = true
+                  push("")
+                  lifecycleScope.launch {
+                      val pcm = withContext(Dispatchers.IO) { capture() }
+                      recording = false
+                      if (pcm.size < RATE * 3) {
+                          push("Слишком коротко. Нужно хотя бы 3 секунды.")
+                          return@launch
+                      }
+                      push("Анализирую голос…")
+                      val ok = lock.withLock {
+                          withContext(Dispatchers.Default) {
+                              runCatching {
+                                  check(engine.initialize())
+                                  val codes = engine.encodeReferenceAudio(pcm, RATE)!!
+                                  ObjectOutputStream(voice.outputStream()).use { it.writeObject(ArrayList(codes)) }
+                              }.isSuccess
+                          }
+                      }
+                      push(if (ok) "" else "Не получилось разобрать запись. Попробуйте ещё раз.")
+                  }
+              }
+
+              @Suppress("UNCHECKED_CAST")
+              private fun synth(text: String): Deferred<File?> = cache.getOrPut(text) {
+                  lifecycleScope.async(Dispatchers.Default, CoroutineStart.UNDISPATCHED) {
+                      lock.withLock {
+                          runCatching {
+                              check(engine.initialize())
+                              val codes = ObjectInputStream(voice.inputStream()).use { it.readObject() } as List<IntArray>
+                              val result = engine.synthesize(text, referenceAudioCodes = codes)!!
+                              val file = File(cacheDir, "s${System.nanoTime()}.wav")
+                              check(engine.saveWavToPath(result.pcm, file.path, result.sampleRate))
+                              file
+                          }.getOrNull()
+                      }
+                  }
+              }
+
+              private fun speak(text: String, next: String, rate: Float, id: Int) {
+                  speech?.cancel()
+                  player?.release()
+                  player = null
+                  speech = lifecycleScope.launch {
+                      val job = synth(text)
+                      if (next.isNotEmpty()) synth(next)
+                      val file = job.await()
+                      cache.remove(text)
+                      if (file == null) {
+                          js("vFail()")
+                          return@launch
+                      }
+                      player = MediaPlayer().apply {
+                          setDataSource(file.path)
+                          prepare()
+                          setOnCompletionListener {
+                              file.delete()
+                              js("vNext($id)")
+                          }
+                          playbackParams = PlaybackParams().setSpeed(rate)
+                          start()
+                      }
+                  }
+              }
+
+              private fun stopSpeech() {
+                  speech?.cancel()
+                  player?.release()
+                  player = null
+                  cache.values.forEach { it.cancel() }
+                  cache.clear()
+                  engine.cancelSynthesis()
+              }
+
+              override fun onDestroy() {
+                  recording = false
+                  stopSpeech()
+                  web.destroy()
+                  super.onDestroy()
+              }
+
+              inner class Bridge {
+                  @JavascriptInterface fun state() = runOnUiThread { push() }
+                  @JavascriptInterface fun download() = runOnUiThread { this@ReaderActivity.download() }
+                  @JavascriptInterface fun record() = runOnUiThread { toggleRecord() }
+                  @JavascriptInterface fun speak(text: String, next: String, rate: Float, id: Int) =
+                      runOnUiThread { this@ReaderActivity.speak(text, next, rate, id) }
+                  @JavascriptInterface fun stop() = runOnUiThread { stopSpeech() }
               }
           }
-          EOF
-          cat > app/src/main/assets/index.html <<'EOF'
-          <!DOCTYPE html>
-          <html lang="ru"><head><meta charset="utf-8"><title>DjVu Читалка</title>
-          <meta name="viewport" content="width=device-width,initial-scale=1">
-          <style>
-          :root{--bg:#f3f4f7;--card:#fff;--text:#1d2330;--muted:#7b8394;--accent:#e8590c;--bar:#ffffffee}
-          @media (prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1e232c;--text:#e8ebf0;--muted:#8b94a5;--bar:#1e232cee}}
-          *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-          html,body{height:100%;margin:0}
-          body{background:var(--bg);color:var(--text);font-family:Roboto,sans-serif;overflow:hidden}
-          .hide{display:none!important}
-          header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px}
-          header h1{font-size:22px;margin:0}
-          .btn{border:0;background:var(--accent);color:#fff;border-radius:22px;padding:10px 18px;font-size:15px;font-weight:600}
-          .ico{border:0;background:none;color:var(--text);font-size:22px;padding:8px 12px}
-          #lib{height:100%;overflow:auto;padding-bottom:30px}
-          #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:16px;padding:6px 18px}
-          .book{background:var(--card);border-radius:12px;overflow:hidden;box-shadow:0 1px 4px #0002}
-          .cv{aspect-ratio:3/4;background:#8883;overflow:hidden}
-          .cv canvas{width:100%;height:100%;object-fit:cover}
-          .t{padding:8px 10px;font-size:13px;line-height:1.3}
-          .t b{display:block;overflow:hidden;max-height:2.6em}
-          .t span{color:var(--muted);font-size:12px}
-          .pb{height:3px;background:#8884}.pb i{display:block;height:100%;background:var(--accent)}
-          #empty{text-align:center;color:var(--muted);padding:70px 30px;line-height:1.6}
-          #reader{position:fixed;inset:0;background:#fff}
-          #reader[data-t=sepia]{background:#f1e6cf}
-          #reader[data-t=night]{background:#111}
-          #scroll{position:absolute;inset:0;overflow:auto;display:flex;justify-content:center}
-          #page{width:100%;max-width:900px;height:auto;align-self:flex-start;display:block}
-          [data-t=sepia] #page{filter:sepia(.55) contrast(.95);mix-blend-mode:multiply}
-          [data-t=night] #page{filter:invert(1) hue-rotate(180deg) brightness(.85)}
-          .zone{position:absolute;top:0;bottom:0;width:28%;z-index:2}
-          #zl{left:0}#zr{right:0}#zc{left:28%;width:44%}
-          .bar{position:absolute;left:0;right:0;z-index:5;background:var(--bar);color:var(--text);display:flex;align-items:center;gap:8px;padding:8px 12px;transition:transform .2s}
-          #top{top:0}#bot{bottom:0}
-          #top.off{transform:translateY(-110%)}#bot.off{transform:translateY(110%)}
-          #ttl{flex:1;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-          #sl{flex:1;accent-color:var(--accent)}
-          #cnt{font-size:13px;color:var(--muted);min-width:70px}
-          #spin{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:4;color:#888;pointer-events:none}
-          #msg{position:fixed;left:16px;right:16px;bottom:24px;background:#c92a2a;color:#fff;padding:12px 16px;border-radius:12px;z-index:20}
-          </style></head><body>
-          <div id="lib">
-            <header><h1>Библиотека</h1><button class="btn" id="add">+ Открыть</button></header>
-            <div id="empty">📚<br>Здесь пока пусто.<br>Нажмите «Открыть» и выберите файл .djvu</div>
-            <div id="grid"></div>
-          </div>
-          <input type="file" id="file" multiple hidden>
-          <div id="reader" class="hide" data-t="day">
-            <div id="spin">Загрузка страницы…</div>
-            <div id="scroll"><canvas id="page"></canvas></div>
-            <div class="zone" id="zl"></div><div class="zone" id="zc"></div><div class="zone" id="zr"></div>
-            <div class="bar" id="top"><button class="ico" id="back">←</button><div id="ttl"></div><button class="ico" id="theme">◐</button></div>
-            <div class="bar off" id="bot"><span id="cnt"></span><input type="range" id="sl" min="1" value="1"></div>
-          </div>
-          <div id="msg" class="hide"></div>
-          <script src="djvu.js"></script>
+          LUMEN_KT
+          cat > voice.html <<'LUMEN_HTML'
+          <style>#pl .ch[onclick^="S."]{display:none}</style>
           <script>
-          const $=id=>document.getElementById(id);
-          const books=[];let cur=null,pg=1,busy=false;
-          const themes=["day","sepia","night"];
-          const key=b=>"djvu:"+b.name+":"+b.size;
-          const getP=b=>{try{return +localStorage.getItem(key(b))||1}catch(e){return 1}};
-          const setP=(b,p)=>{try{localStorage.setItem(key(b),p)}catch(e){}};
-          function err(t){const m=$("msg");m.textContent=t;m.classList.remove("hide");setTimeout(()=>m.classList.add("hide"),5000)}
-          function draw(doc,n,c){const d=doc.getPage(n).getImageData();c.width=d.width;c.height=d.height;c.getContext("2d").putImageData(d,0,0)}
-          function render(){
-            $("grid").innerHTML="";
-            $("empty").classList.toggle("hide",books.length>0);
-            books.forEach(b=>{
-              const p=getP(b),el=document.createElement("div");el.className="book";
-              el.innerHTML='<div class="cv"></div><div class="pb"><i style="width:'+Math.round(p/b.pages*100)+'%"></i></div><div class="t"><b></b><span>'+p+' из '+b.pages+' стр.</span></div>';
-              el.querySelector("b").textContent=b.name.replace(/\.djvu?$/i,"");
-              el.querySelector(".cv").appendChild(b.cover);
-              el.onclick=()=>openBook(b);$("grid").appendChild(el);
-            });
+          if(window.Voice){
+          let V_={};
+          Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{cancel:()=>Voice.stop(),getVoices:()=>[],speak(){}}});
+          const cut=t=>(t.match(/[^.!?…]+[.!?…»”"]*\s*/g)||[t]).filter(s=>/[\p{L}\p{N}]/u.test(s));
+          say=i=>{
+           if(mode!='t'||pz)return;
+           const p=B.ch[C].p;
+           if(i>=p.length){if(C<B.ch.length-1){show(C+1);return say(0)}return halt()}
+           lit(i);
+           const q=cut(p[i]),id=++ssn;let k=0;
+           window.vNext=n=>{
+            if(n!=id||id!=ssn)return;
+            if(k>=q.length)return say(i+1);
+            const t=q[k++];
+            Voice.speak(t,q[k]||cut(p[i+1]||'')[0]||'',S.rate,id);
+           };
+           vNext(id);
+          };
+          const t0=tts;
+          tts=()=>V_.voice?t0():toast('Сначала запишите голос на главном экране');
+          const card=()=>{
+           const m=V_.model;
+           const t=V_.msg||(V_.rec?'Идёт запись (до 15 секунд). Прочитайте: «Вечером дождь стих, и в старом доме стало тихо. На столе остывает чай, рядом лежит открытая книга, а за окном медленно зажигаются огни».':!m?'Сначала скачайте модель. Она большая, лучше по Wi‑Fi.':V_.voice?'Голос записан. Откройте книгу и нажмите ♪.':'Запишите 10–15 секунд своего голоса в тишине.');
+           return `<div class="card" style="padding:14px 16px;margin-bottom:18px"><b>Мой голос</b><div class="sub">${t}</div><button class="ch" style="margin:10px 0 0" onclick="Voice.${m?'record':'download'}()">${!m?'Скачать модель':V_.rec?'Остановить':V_.voice?'Перезаписать':'Записать'}</button></div>`;
+          };
+          const h0=home;
+          home=()=>{h0();$('#lib .grid').insertAdjacentHTML('beforebegin',card())};
+          window.vState=s=>{V_=s;if(!B)home()};
+          window.vFail=()=>{halt();toast('Не получилось озвучить')};
+          home();
+          Voice.state();
           }
-          async function addFiles(files){
-            for(const f of files){
-              if(!/\.djvu?$/i.test(f.name)){err("Это не DjVu: "+f.name);continue}
-              try{
-                if(!window.DjVu)throw new Error("Библиотека DjVu не загрузилась");
-                const doc=new DjVu.Document(await f.arrayBuffer());
-                const cover=document.createElement("canvas");
-                await new Promise(r=>setTimeout(r,20));
-                draw(doc,1,cover);
-                books.push({name:f.name,size:f.size,doc,pages:doc.pages.length,cover});
-              }catch(e){err("Не удалось открыть "+f.name+": "+(e.message||e))}
-            }
-            render();
-          }
-          async function show(n){
-            if(busy)return;busy=true;
-            n=Math.max(1,Math.min(cur.pages,n));pg=n;
-            $("spin").classList.remove("hide");
-            await new Promise(r=>setTimeout(r,15));
-            try{draw(cur.doc,n,$("page"))}catch(e){err("Ошибка страницы "+n)}
-            $("spin").classList.add("hide");
-            $("scroll").scrollTop=0;
-            $("sl").value=n;$("cnt").textContent=n+" / "+cur.pages;
-            setP(cur,n);busy=false;
-          }
-          function openBook(b){
-            cur=b;$("reader").classList.remove("hide");$("lib").classList.add("hide");
-            $("ttl").textContent=b.name.replace(/\.djvu?$/i,"");
-            $("sl").max=b.pages;show(getP(b));
-            $("top").classList.remove("off");$("bot").classList.remove("off");
-            setTimeout(()=>{$("top").classList.add("off");$("bot").classList.add("off")},1800);
-          }
-          function closeBook(){$("reader").classList.add("hide");$("lib").classList.remove("hide");cur=null;render()}
-          $("add").onclick=()=>$("file").click();
-          $("file").onchange=e=>{addFiles([...e.target.files]);e.target.value=""};
-          $("back").onclick=closeBook;
-          $("zl").onclick=()=>show(pg-1);
-          $("zr").onclick=()=>show(pg+1);
-          $("zc").onclick=()=>{$("top").classList.toggle("off");$("bot").classList.toggle("off")};
-          $("sl").oninput=e=>show(+e.target.value);
-          $("theme").onclick=()=>{const r=$("reader");r.dataset.t=themes[(themes.indexOf(r.dataset.t)+1)%3]};
-          window.goBack=()=>{if(cur){closeBook();return true}return false};
-          render();
-          (async()=>{try{
-            const n=window.Android&&Android.pendingName();
-            if(n){
-              const b=await (await fetch("/file")).blob();
-              await addFiles([new File([b],/\.djvu?$/i.test(n)?n:n+".djvu")]);
-              if(books.length)openBook(books[books.length-1]);
-            }
-          }catch(e){err(""+e)}})();
-          </script></body></html>
-          EOF
-      - name: Download djvu.js
-        run: |
-          npm pack djvujs-dist@0.5.4 || true
-          tar xzf djvujs-dist-*.tgz || true
-          find package -type f | head -40 || true
-          F=$(find package -name 'djvu.js' 2>/dev/null | head -n1)
-          if [ -n "$F" ]; then
-            cp "$F" app/src/main/assets/djvu.js
-          else
-            curl -fsSL https://djvu.js.org/assets/dist/djvu.js -o app/src/main/assets/djvu.js
-          fi
-          test -s app/src/main/assets/djvu.js
-          ls -l app/src/main/assets
-      - name: Build
-        run: gradle assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: djvu-reader-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ github.run_number }}
-          files: app/build/outputs/apk/debug/app-debug.apk
+          </script>
+          LUMEN_HTML
+      - run: bash build.sh
+      - run: gh release create "v$GITHUB_RUN_NUMBER" Lumen.apk --title "Lumen $GITHUB_RUN_NUMBER" --notes ""
+        env:
+          GH_TOKEN: ${{ github.token }}
