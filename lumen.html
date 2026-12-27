@@ -1,230 +1,46 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lumen — читалка для любых форматов</title>
-<meta name="claude:search" content="Читалка электронных книг: открывает EPUB, FB2, PDF, DOCX, TXT, Markdown и HTML. Цветные выделения и заметки с экспортом в Markdown, озвучка с отдельным голосом для диалогов, поиск, статистика чтения и режим «Свеча»: подсвечен один абзац, который идёт в вашем темпе под шум дождя или камина. Похоже на Kindle, Readwise Reader и Voice Dream.">
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-[hidden]{display:none!important}
-button{font:inherit;cursor:pointer;color:inherit}
-:root{--bg:#f5f1e8;--card:#fffcf5;--fg:#26221c;--mut:#8b8373;--acc:#c8702a;--ln:#e6dfce;--sh:0 8px 28px #3a2a1218;--ff:Georgia,serif;--fs:19px;--lh:1.65;--w:34;--wm:0;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16130f;--card:#201c16;--fg:#e9e3d5;--mut:#938b7b;--acc:#ea9a52;--ln:#2f2a22;--sh:0 8px 28px #0007;color-scheme:dark}}
-:root[data-theme=sepia]{--bg:#efe2c6;--card:#f7ecd6;--fg:#46371f;--mut:#8d7b58;--acc:#b0601a;--ln:#dccba5;color-scheme:light}
-:root[data-theme=dark]{--bg:#16130f;--card:#201c16;--fg:#e9e3d5;--mut:#938b7b;--acc:#ea9a52;--ln:#2f2a22;--sh:0 8px 28px #0007;color-scheme:dark}
-:root[data-theme=oled]{--bg:#000;--card:#0e0e0e;--fg:#cdc8bb;--mut:#6d685d;--acc:#ea9a52;--ln:#1d1d1d;--sh:none;color-scheme:dark}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;transition:background .5s,color .5s}
-.v{position:fixed;inset:0;overflow:auto;transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .4s}
-#lib{padding:env(safe-area-inset-top,0px) 18px calc(env(safe-area-inset-bottom,0px) + 24px)}
-body.r #lib{transform:scale(.95);opacity:0;pointer-events:none}
-#rd{overflow:hidden;background:var(--bg);transform:translateY(102%)}
-body.r #rd{transform:none}
-h1{font:600 28px Georgia,serif;margin:24px 0 2px;display:flex;align-items:center;gap:10px}
-h1 i{width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 16px 4px var(--acc);animation:fl 3s ease-in-out infinite}
-@keyframes fl{50%{opacity:.5;transform:scale(.8)}}
-h3{margin:4px 0 12px;font-size:18px}h3 small{color:var(--mut)}
-.sub{color:var(--mut)}
-.card{background:var(--card);border:1px solid var(--ln);border-radius:20px;box-shadow:var(--sh)}
-.st{display:flex;gap:14px;align-items:center;padding:14px 16px;margin:18px 0}
-.ring{width:58px;height:58px;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--p)*1%),var(--ln) 0);display:grid;place-items:center;flex:none;transition:.6s}
-.ring b{background:var(--card);width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px;margin:6px 0 20px}
-.bk{cursor:pointer;transition:transform .25s}.bk:active{transform:scale(.96)}
-.cv{aspect-ratio:2/3;border-radius:6px 14px 14px 6px;padding:30px 12px 12px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;font-family:Georgia,serif;box-shadow:var(--sh),inset 5px 0 0 #0003;position:relative;overflow:hidden}
-.cv b{font-size:16px;line-height:1.2}.cv small{opacity:.8}
-.dl{position:absolute;top:6px;right:6px;border:0;background:#0004;color:#fff;border-radius:99px;font-size:11px;padding:3px 8px}
-.pg{height:3px;background:var(--ln);border-radius:3px;margin:9px 0 3px}.pg i{display:block;height:100%;background:var(--acc);border-radius:3px}
-.add{aspect-ratio:2/3;border:1.5px dashed var(--ln);border-radius:14px;display:grid;place-items:center;color:var(--mut);text-align:center;font-size:14px;cursor:pointer;transition:.25s}
-.add:hover{border-color:var(--acc);color:var(--acc)}
-.bar{position:fixed;left:0;right:0;z-index:5;background:color-mix(in srgb,var(--bg) 85%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);transition:transform .4s cubic-bezier(.2,.8,.2,1),opacity .4s}
-#tp{top:0;display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px}
-#dk{bottom:0;padding:6px 10px calc(env(safe-area-inset-bottom,0px) + 6px)}
-body.h #tp{transform:translateY(-100%);opacity:0}body.h #dk{transform:translateY(100%);opacity:0}
-.ib{border:0;background:none;font-size:20px;min-width:44px;height:44px;border-radius:14px}
-#ct{min-width:0;flex:1}#ct b,#ct small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ct small{color:var(--mut);font-size:12px}
-#pr{width:100%;accent-color:var(--acc);margin:2px 0}
-.db{display:grid;grid-template-columns:repeat(6,1fr)}
-.db button{background:none;border:0;font-size:19px;display:flex;flex-direction:column;align-items:center;padding:5px 0;border-radius:12px;transition:color .3s}
-.db small{font-size:10px;color:var(--mut)}.db .on,.db .on small{color:var(--acc)}
-#sc{position:absolute;inset:0;overflow:auto;padding:84px 0 170px}
-#tx{max-width:calc(var(--w)*1ch);margin:0 auto;padding:0 22px;font-family:var(--ff);font-size:var(--fs);line-height:var(--lh);hyphens:auto;-webkit-hyphens:auto;text-align:justify}
-#tx h2{font-size:1.4em;margin:.4em 0 1em;text-align:left;line-height:1.25}
-#tx p{margin:0 0 .85em;text-indent:1.4em;transition:opacity .7s,background .4s,box-shadow .6s;border-radius:6px}
-#tx h2+p,#tx p.nx{text-indent:0}#tx p.nx{text-align:center;margin-top:2em}
-mark{color:inherit;background:color-mix(in srgb,var(--k) 38%,transparent);border-radius:3px;padding:0 1px}
-.c0{--k:#e9b82e}.c1{--k:#4fb46a}.c2{--k:#4a98e6}.c3{--k:#e8647f}
-#tx p.on{background:color-mix(in srgb,var(--acc) 12%,transparent)}
-#tx p.fl{background:color-mix(in srgb,var(--acc) 28%,transparent)}
-body.cd #tx p{opacity:.16}
-body.cd #tx p.on{opacity:1;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 18%,transparent),transparent 90%);box-shadow:-3px 0 12px -3px var(--acc);animation:gl 3.2s ease-in-out infinite}
-@keyframes gl{50%{box-shadow:-3px 0 22px -1px var(--acc)}}
-#pl{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 104px);z-index:6;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;padding:6px 8px;transition:bottom .4s cubic-bezier(.2,.8,.2,1)}
-body.h #pl{bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
-#pl span{min-width:70px;text-align:center;font-variant-numeric:tabular-nums}
-.ch{display:inline-block;padding:8px 14px;border-radius:99px;border:1px solid var(--ln);background:none;margin:0 6px 8px 0;font-size:14px;transition:.25s}
-#pl .ch{margin:0}.ch.on{background:var(--acc);border-color:var(--acc);color:#fff}
-#bd{position:fixed;inset:0;background:#0006;opacity:0;pointer-events:none;transition:opacity .35s;z-index:8}
-#sh{position:fixed;left:0;right:0;bottom:0;max-height:74%;overflow:auto;z-index:9;background:var(--card);border-radius:26px 26px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateY(105%);transition:transform .45s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 40px #0004;max-width:640px;margin:0 auto}
-#sh:before{content:"";display:block;width:40px;height:4px;border-radius:4px;background:var(--ln);margin:0 auto 14px}
-body.s #bd{opacity:1;pointer-events:auto}body.s #sh{transform:none}
-.ri{padding:12px 2px;border-bottom:1px solid var(--ln);cursor:pointer}.ri small{display:block;color:var(--mut);margin-top:2px}.ri.cu{color:var(--acc);font-weight:600}
-.in{width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--ln);background:var(--bg);color:var(--fg);font:inherit;margin-bottom:8px}
-label{display:block;margin:12px 0 0;color:var(--mut);font-size:13px}label input{width:100%;accent-color:var(--acc)}
-.nt{border-left:3px solid var(--k);padding:2px 0 2px 12px;margin:16px 0;font-family:Georgia,serif}
-.nt textarea{width:100%;border:1px solid var(--ln);border-radius:12px;background:var(--bg);color:var(--fg);padding:8px 10px;margin-top:8px;font:14px system-ui,sans-serif;resize:none}
-.x{border:0;background:none;color:var(--mut);font-size:13px;padding:4px 0}
-#pop{position:fixed;z-index:7;left:50%;transform:translateX(-50%);display:flex;gap:12px;padding:8px 14px;border-radius:99px;align-items:center}
-.dt{width:28px;height:28px;border-radius:50%;border:0;background:var(--k)}
-#wm{position:fixed;inset:0;background:#ff9a2e;mix-blend-mode:multiply;opacity:var(--wm);pointer-events:none;z-index:30}
-#ts{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 110px);transform:translate(-50%,20px);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:99px;opacity:0;transition:.35s;z-index:40;pointer-events:none;max-width:90%;font-size:14px}
-#ts.on{opacity:1;transform:translate(-50%,0)}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Толстый и тонкий</title>
+<style>body{margin:0;padding:24px;font:19px/1.6 serif;white-space:pre-line}</style>
 </head>
-<body>
-<div id="lib" class="v"></div>
-<div id="rd" class="v">
- <div id="tp" class="bar"><button class="ib" onclick="back()">‹</button><div id="ct"></div></div>
- <div id="sc"><div id="tx"></div></div>
- <div id="pl" class="card" hidden></div>
- <div id="dk" class="bar"><input id="pr" type="range" min="0" max="1000" value="0"><div class="db">
-  <button onclick="toc()">☰<small>Главы</small></button>
-  <button onclick="srch()">⌕<small>Поиск</small></button>
-  <button onclick="aa()">Aa<small>Вид</small></button>
-  <button onclick="notes()">✎<small>Заметки</small></button>
-  <button id="bt" onclick="tts()">♪<small>Вслух</small></button>
-  <button id="bc" onclick="candle()">✦<small>Свеча</small></button></div></div>
-</div>
-<div id="wm"></div>
-<div id="pop" class="card" hidden>
- <button class="dt c0" onclick="addh(0)"></button><button class="dt c1" onclick="addh(1)"></button><button class="dt c2" onclick="addh(2)"></button><button class="dt c3" onclick="addh(3)"></button>
- <button class="x" onclick="cp(getSelection().toString())">Копия</button></div>
-<div id="bd" onclick="sheet()"></div><div id="sh"></div><div id="ts"></div>
-<input id="fi" type="file" multiple hidden>
-<script>
-const $=s=>document.querySelector(s),R=document.documentElement,B0=document.body,LS=localStorage;
-const jg=(k,d)=>{try{const v=JSON.parse(LS.getItem(k));return v==null?d:v}catch(e){return d}},js=(k,v)=>{try{LS.setItem(k,JSON.stringify(v))}catch(e){}};
-const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),hash=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);
-const FF=['Georgia,"Iowan Old Style","Times New Roman",serif','system-ui,-apple-system,"Segoe UI",sans-serif','Verdana,Tahoma,sans-serif'];
-const ZJ='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',PJ='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-const SC=$('#sc'),TX=$('#tx'),POP=$('#pop');
-let S={th:'auto',fs:19,lh:1.65,w:34,ff:0,wm:0,wpm:230,rate:1,tt:1,vi:0,am:0,...jg('lm_s',{})},lib=jg('lm_l',null),st=jg('lm_t',{});
-let B,bk,C=0,hl=[],ln=[],cum=[],tot=1,mem={},mode=0,pz=0,cur=0,tm,ssn=0,sel,ia=Date.now(),ly=0,rq=0,sv2,sx,tt,ac,an=[],fx;
-const DEMO={title:'Добро пожаловать в Lumen',author:'Короткое руководство',lang:'ru',ch:[
-{t:'Открывайте всё',p:['Lumen читает EPUB, FB2, PDF, DOCX, TXT, Markdown и HTML. Перетащите файл или нажмите «Добавить книгу» — всё хранится только на вашем устройстве.','Выделите любую фразу, и появится палитра маркеров. Заметки к выделениям собираются в одной панели и копируются в Markdown одним нажатием — прямо в Obsidian или Notion.','Пролистайте вниз: панели прячутся сами, а ползунок внизу перемещает по всей книге.']},
-{t:'Книга вслух',p:['Нажмите ♪ — и книга зазвучит голосом вашего устройства, без лимитов и подписок. Скорость меняется на лету.','Включите «Театр», и реплики героев прочтёт другой голос:','— Ты слышишь? — прошептала Анна.','— Слышу, — ответил Павел. — Это дождь.','Они замолчали, и в комнате стало совсем тихо.']},
-{t:'Свеча',p:['Режим «Свеча» гасит весь текст, кроме одного абзаца. Он горит в вашем темпе чтения и сам ведёт взгляд вниз, а темп можно менять кнопками.','Добавьте дождь, ветер или камин — звук рождается прямо на устройстве. Коснитесь экрана, чтобы остановить пламя.','Хорошего чтения.']}]};
-if(!lib){lib=[{id:'demo',title:DEMO.title,author:DEMO.author,hue:28,pr:0,last:Date.now(),pos:{c:0,f:0}}];js('lm_l',lib)}
-const idb=()=>new Promise((r,j)=>{const q=indexedDB.open('lumen',1);q.onupgradeneeded=()=>q.result.createObjectStore('b');q.onsuccess=()=>r(q.result);q.onerror=j});
-const dbp=async(m,k,v)=>{const d=await idb();return new Promise((r,j)=>{const s=d.transaction('b',m=='get'?'readonly':'readwrite').objectStore('b'),q=m=='get'?s.get(k):m=='put'?s.put(v,k):s.delete(k);q.onsuccess=()=>r(q.result);q.onerror=j})};
-const ld=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=()=>j(Error('нет доступа к '+u.split('/')[5]));document.head.appendChild(s)});
-const zl=async()=>{if(!window.JSZip)await ld(ZJ)},gt=(d,n)=>[...d.getElementsByTagNameNS('*',n)],day=()=>new Date().toLocaleDateString('sv');
-const dec=b=>{const u=b instanceof ArrayBuffer?new Uint8Array(b):b,m=new TextDecoder('latin1').decode(u.slice(0,200)).match(/encoding=["']([\w-]+)/i);try{return new TextDecoder(m?m[1]:'utf-8',{fatal:!m}).decode(u)}catch(e){return new TextDecoder('windows-1251').decode(u)}};
-function toast(t){const e=$('#ts');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2800)}
-function cp(t){const f=()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove()};try{navigator.clipboard.writeText(t).catch(f)}catch(e){f()}toast('Скопировано')}
-/* ---------- парсеры: всё приводится к {title, author, ch:[{t,p:[]}]} ---------- */
-function blocks(d){return[...d.querySelectorAll('h1,h2,h3,p,li')].map(e=>({h:/^H/.test(e.tagName),t:e.textContent.replace(/\s+/g,' ').trim()})).filter(x=>x.t)}
-function chs(bl,d){const c=[];let u;bl.forEach(x=>{if(x.h){if(u&&!u.p.length)u.t=x.t;else{u={t:x.t,p:[]};c.push(u)}}else{if(!u){u={t:d,p:[]};c.push(u)}u.p.push(x.t)}});return c}
-function txt(s,k){const bl=k=='h'?blocks(new DOMParser().parseFromString(s,'text/html')):s.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>k=='m'&&/^#/.test(l)?{h:1,t:l.replace(/^#+\s*/,'')}:{h:0,t:k=='m'?l.replace(/[*_`>]/g,''):l});return{title:'',author:'',ch:chs(bl,'Текст')}}
-async function epub(buf){await zl();const z=await JSZip.loadAsync(buf),xt=async p=>new DOMParser().parseFromString(dec(await z.file(decodeURIComponent(p)).async('uint8array')),'application/xml');
- const op=gt(await xt('META-INF/container.xml'),'rootfile')[0].getAttribute('full-path'),o=await xt(op),base=op.replace(/[^/]*$/,''),mf={};
- gt(o,'item').forEach(i=>mf[i.getAttribute('id')]=i.getAttribute('href'));const ti=gt(o,'title')[0],au=gt(o,'creator')[0],ch=[];
- for(const r of gt(o,'itemref')){const h=mf[r.getAttribute('idref')],f=h&&z.file(decodeURIComponent(base+h.split('#')[0]));if(!f)continue;const bl=blocks(new DOMParser().parseFromString(dec(await f.async('uint8array')),'text/html'));if(bl.length)ch.push(...chs(bl,'Глава '+(ch.length+1)))}
- return{title:ti?ti.textContent:'',author:au?au.textContent:'',ch}}
-async function fb2(buf,zip){if(zip){await zl();const z=await JSZip.loadAsync(buf),f=Object.values(z.files).find(x=>/\.fb2$/i.test(x.name));if(!f)throw Error('в архиве нет fb2');buf=await f.async('uint8array')}
- const d=new DOMParser().parseFromString(dec(buf),'application/xml'),tx=e=>e?e.textContent.replace(/\s+/g,' ').trim():'',ti=gt(d,'title-info')[0],au=gt(ti,'author')[0],ch=[];
- gt(d,'body').filter(b=>!b.getAttribute('name')).forEach(b=>{const sc=[...b.children].filter(e=>e.localName=='section');(sc.length?sc:[b]).forEach(s=>ch.push({t:tx(gt(s,'title')[0])||'Глава '+(ch.length+1),p:gt(s,'p').filter(e=>!e.closest('title')).map(tx).filter(Boolean)}))});
- return{title:tx(gt(ti,'book-title')[0]),author:au?['first-name','last-name'].map(n=>tx(gt(au,n)[0])).join(' ').trim():'',ch}}
-async function docx(buf){await zl();const z=await JSZip.loadAsync(buf),d=new DOMParser().parseFromString(await z.file('word/document.xml').async('string'),'application/xml');
- return{title:'',author:'',ch:chs(gt(d,'p').map(p=>{const s=gt(p,'pStyle')[0];return{h:/^(Heading|Заголовок|Title)/i.test(s?s.getAttribute('w:val')||'':''),t:gt(p,'t').map(t=>t.textContent).join('').trim()}}).filter(x=>x.t),'Документ')}}
-async function pdf(buf){await ld(PJ);pdfjsLib.GlobalWorkerOptions.workerSrc=PW;const d=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise,P=[];let u='';
- for(let i=1;i<=d.numPages;i++){const c=await(await d.getPage(i)).getTextContent(),L=[];let y=null,s='';c.items.forEach(t=>{const v=t.transform[5];if(y!==null&&Math.abs(v-y)>3){L.push(s);s=''}y=v;s+=t.str});L.push(s);
-  L.map(l=>l.trim()).filter(Boolean).forEach(l=>{if(u&&!/[.!?…»”:]$/.test(u))u=/-$/.test(u)?u.slice(0,-1)+l:u+' '+l;else{u&&P.push(u);u=l}})}
- u&&P.push(u);if(!P.length)throw Error('в PDF нет текста — похоже на скан');return{title:'',author:'',ch:[{t:'Текст',p:P}]}}
-async function add(f){toast('Открываю «'+f.name+'»…');try{const n=f.name.toLowerCase(),buf=await f.arrayBuffer();let b;
- if(/\.epub$/.test(n))b=await epub(buf);else if(/\.fb2$|\.zip$/.test(n))b=await fb2(buf,/zip$/.test(n));else if(/\.pdf$/.test(n))b=await pdf(buf);else if(/\.docx$/.test(n))b=await docx(buf);else b=txt(dec(buf),/\.html?$/.test(n)?'h':/\.md$/.test(n)?'m':'t');
- b.ch=b.ch.filter(c=>c.p.length);if(!b.ch.length)throw Error('нет текста');b.title=(b.title||f.name.replace(/\.[^.]+$/,'')).trim();
- b.ch=b.ch.flatMap(c=>c.p.length>100?Array.from({length:Math.ceil(c.p.length/60)},(_,i)=>({t:c.t+' · '+(i+1),p:c.p.slice(i*60,i*60+60)})):[c]);
- b.lang=/[а-яё]/i.test(b.ch[0].p.join(' ').slice(0,600))?'ru':'en';const id='b'+Date.now();mem[id]=b;try{await dbp('put',id,b)}catch(e){}
- lib.push({id,title:b.title,author:b.author,hue:hash(b.title),pr:0,last:Date.now(),pos:{c:0,f:0}});js('lm_l',lib);home();return id}catch(e){toast('Не удалось открыть: '+e.message)}}
-$('#fi').onchange=async e=>{const ids=[];for(const f of e.target.files)ids.push(await add(f));e.target.value='';if(ids.length==1&&ids[0])opn(ids[0])};
-addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();[...e.dataTransfer.files].forEach(add)});
-/* ---------- библиотека ---------- */
-function home(){const t=st[day()]||0,tot=Object.values(st).reduce((a,b)=>a+b,0),m=Math.round(t/60);let sk=0;const d=new Date();if((st[d.toLocaleDateString('sv')]||0)<60)d.setDate(d.getDate()-1);while((st[d.toLocaleDateString('sv')]||0)>=60){sk++;d.setDate(d.getDate()-1)}
- $('#lib').innerHTML=`<h1>Lumen<i></i></h1><div class="sub">Читалка для любых форматов</div>
- <div class="card st"><div class="ring" style="--p:${Math.min(100,m/20*100)}"><b>${m}м</b></div><div><b>Сегодня ${m} из 20 мин</b><div class="sub">Серия ${sk} дн. · всего ${(tot/3600).toFixed(1)} ч</div></div></div>
- <div class="grid">${lib.slice().sort((a,b)=>b.last-a.last).map(b=>`<div class="bk" onclick="opn('${b.id}')"><div class="cv" style="background:linear-gradient(150deg,hsl(${b.hue} 42% 40%),hsl(${(b.hue+45)%360} 48% 20%))">${b.id=='demo'?'':`<button class="dl" onclick="event.stopPropagation();dl(this,'${b.id}')">✕</button>`}<b>${esc(b.title)}</b><small>${esc(b.author||'')}</small></div><div class="pg"><i style="width:${Math.round(b.pr*100)}%"></i></div><small class="sub">${Math.round(b.pr*100)}%</small></div>`).join('')}
- <div class="add" onclick="$('#fi').click()">＋<br>Добавить<br>книгу</div></div>
- <div class="sub" style="text-align:center;font-size:13px">EPUB · FB2 · PDF · DOCX · TXT · MD · HTML</div>`}
-function dl(b,id){if(!b.dataset.c){b.dataset.c=1;b.textContent='Удалить?';setTimeout(()=>{b.textContent='✕';delete b.dataset.c},2500);return}
- lib=lib.filter(x=>x.id!=id);js('lm_l',lib);delete mem[id];dbp('del',id).catch(()=>0);try{LS.removeItem('lm_h_'+id)}catch(e){}home()}
-async function opn(id){const b=id=='demo'?DEMO:mem[id]||await dbp('get',id).catch(()=>0);if(!b)return toast('Книга не найдена — добавьте файл заново');
- B=b;bk=lib.find(x=>x.id==id);hl=jg('lm_h_'+id,[]);ln=B.ch.map(c=>c.p.join('').length+1);cum=[];tot=0;ln.forEach(l=>{cum.push(tot);tot+=l});
- B0.classList.add('r');B0.classList.remove('h');show(bk.pos.c,bk.pos.f);try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>0)}catch(e){}}
-function back(){halt();B0.classList.remove('r','h');B=null;js('lm_l',lib);home()}
-/* ---------- ридер ---------- */
-const mk=(i,t)=>{let o='',k=0;for(const h of hl.filter(h=>h.c==C&&h.p==i).sort((a,b)=>a.s-b.s)){if(h.s<k)continue;o+=esc(t.slice(k,h.s))+`<mark class="c${h.k}">${esc(t.slice(h.s,h.e))}</mark>`;k=h.e}return o+esc(t.slice(k))};
-function show(c,f=0,pi){C=Math.max(0,Math.min(B.ch.length-1,c));const ch=B.ch[C];
- TX.innerHTML=`<h2>${esc(ch.t)}</h2>`+ch.p.map((t,i)=>`<p data-i="${i}">${mk(i,t)}</p>`).join('')+(C<B.ch.length-1?`<p class="nx"><button class="ch" onclick="show(C+1)">Следующая глава →</button></p>`:'');
- SC.style.scrollBehavior='auto';SC.scrollTop=f*(SC.scrollHeight-SC.clientHeight);SC.style.scrollBehavior='';
- if(pi!=null){const e=TX.querySelector('[data-i="'+pi+'"]');if(e){e.scrollIntoView({block:'center'});e.classList.add('fl');setTimeout(()=>e.classList.remove('fl'),1600)}}prog()}
-function prog(){if(!B)return;const m=SC.scrollHeight-SC.clientHeight,f=m>0?SC.scrollTop/m:0,p=Math.min(1,(cum[C]+f*ln[C])/tot),mn=Math.max(1,Math.round(tot*(1-p)/6/S.wpm));
- $('#pr').value=p*1000;$('#ct').innerHTML=`<b>${esc(B.title)}</b><small>${esc(B.ch[C].t)} · ещё ~${mn} мин</small>`;
- if(bk){bk.pos={c:C,f};bk.pr=p;bk.last=Date.now();clearTimeout(sv2);sv2=setTimeout(()=>js('lm_l',lib),700)}}
-SC.addEventListener('scroll',()=>{ia=Date.now();if(rq)return;rq=requestAnimationFrame(()=>{rq=0;const y=SC.scrollTop;if(Math.abs(y-ly)>10&&!mode)B0.classList.toggle('h',y>ly&&y>80);ly=y;prog()})},{passive:true});
-$('#pr').oninput=e=>{const p=e.target.value/1000*tot;let c=0;while(c<cum.length-1&&cum[c+1]<=p)c++;const f=(p-cum[c])/ln[c];if(c!=C)show(c,f);else SC.scrollTop=f*(SC.scrollHeight-SC.clientHeight)};
-TX.addEventListener('click',e=>{if(getSelection().toString())return;if(e.target.closest('mark'))return notes();if(e.target.closest('button'))return;if(mode=='c')return pzt();B0.classList.toggle('h')});
-addEventListener('pointerdown',()=>ia=Date.now());POP.addEventListener('pointerdown',e=>e.preventDefault());
-/* ---------- шторки ---------- */
-function sheet(h){if(!h){B0.classList.remove('s');return}$('#sh').innerHTML=h;B0.classList.add('s')}
-const go=(c,p)=>{sheet();show(c,0,p)};
-function toc(){sheet(`<h3>Содержание</h3>`+B.ch.map((c,i)=>`<div class="ri${i==C?' cu':''}" onclick="sheet();show(${i})">${esc(c.t)}</div>`).join(''))}
-function srch(){sheet(`<input id="q" class="in" placeholder="Поиск по книге" oninput="fd(this.value)"><div id="rs"></div>`);$('#q').focus()}
-function fd(v){v=v.trim().toLowerCase();const o=[];if(v.length>1)B.ch.forEach((c,ci)=>c.p.forEach((t,pi)=>{const k=t.toLowerCase().indexOf(v);if(k>=0&&o.length<40)o.push(`<div class="ri" onclick="go(${ci},${pi})">…${esc(t.slice(Math.max(0,k-30),k+70))}…<small>${esc(c.t)}</small></div>`)}));$('#rs').innerHTML=o.join('')||(v.length>1?'<p class="sub">Ничего не найдено</p>':'')}
-function aa(){sheet(`<h3>Оформление</h3><div>${[['auto','Авто'],['light','Бумага'],['sepia','Сепия'],['dark','Ночь'],['oled','OLED']].map(([v,n])=>`<button class="ch${S.th==v?' on':''}" onclick="setS('th','${v}')">${n}</button>`).join('')}</div>
- <div>${['Антиква','Гротеск','Читаемый'].map((n,i)=>`<button class="ch${S.ff==i?' on':''}" onclick="setS('ff',${i})">${n}</button>`).join('')}</div>
- ${[['fs','Размер текста',14,32,1],['lh','Межстрочный интервал',1.2,2.2,.05],['w','Ширина колонки',24,48,1],['wm','Тёплый свет',0,100,1]].map(([k,n,a,b,s])=>`<label>${n}<input type="range" min="${a}" max="${b}" step="${s}" value="${S[k]}" oninput="setS('${k}',+this.value,1)"></label>`).join('')}`)}
-function setS(k,v,live){S[k]=v;ap();if(!live)aa()}
-function ap(){if(S.th=='auto')R.removeAttribute('data-theme');else R.dataset.theme=S.th;const s=R.style;s.setProperty('--fs',S.fs+'px');s.setProperty('--lh',S.lh);s.setProperty('--w',S.w);s.setProperty('--ff',FF[S.ff]);s.setProperty('--wm',S.wm/100*.4);js('lm_s',S)}
-/* ---------- выделения и заметки ---------- */
-const off=(p,n,o)=>{const r=document.createRange();r.setStart(p,0);r.setEnd(n,o);return r.toString().length},par=n=>(n.nodeType==3?n.parentNode:n).closest('p[data-i]');
-document.addEventListener('selectionchange',()=>{clearTimeout(sx);sx=setTimeout(()=>{const s=getSelection();if(!B||s.isCollapsed||!TX.contains(s.anchorNode)){POP.hidden=1;return}
- const r=s.getRangeAt(0),p=par(r.startContainer);if(!p){POP.hidden=1;return}const q=par(r.endContainer);
- sel={i:+p.dataset.i,s:off(p,r.startContainer,r.startOffset),e:q==p?off(p,r.endContainer,r.endOffset):p.textContent.length};
- POP.style.top=Math.min(innerHeight-80,r.getBoundingClientRect().bottom+14)+'px';POP.hidden=0},250)});
-const sv=()=>js('lm_h_'+bk.id,hl),rp=i=>{const e=TX.querySelector('[data-i="'+i+'"]');if(e)e.innerHTML=mk(i,B.ch[C].p[i])};
-function addh(k){if(!sel||sel.e<=sel.s)return;hl.push({id:Date.now(),c:C,p:sel.i,s:sel.s,e:sel.e,k,x:B.ch[C].p[sel.i].slice(sel.s,sel.e),n:''});sv();rp(sel.i);getSelection().removeAllRanges();POP.hidden=1;toast('Выделение сохранено')}
-const hn=(id,v)=>{const h=hl.find(x=>x.id==id);if(h){h.n=v;sv()}},hd=id=>{const h=hl.find(x=>x.id==id);hl=hl.filter(x=>x.id!=id);sv();if(h&&h.c==C)rp(h.p);notes()};
-const md=()=>`# ${B.title}\n`+(B.author?`*${B.author}*\n`:'')+hl.slice().sort((a,b)=>a.c-b.c||a.p-b.p||a.s-b.s).map(h=>`\n> ${h.x}\n`+(h.n?`\n${h.n}\n`:'')).join('');
-function notes(){sheet(`<h3>Заметки <small>${hl.length}</small></h3>`+(hl.length?`<button class="ch" onclick="cp(md())">Копировать в Markdown</button>`:'<p class="sub">Выделите текст в книге — он появится здесь.</p>')+hl.map(h=>`<div class="nt c${h.k}"><div onclick="go(${h.c},${h.p})">${esc(h.x)}</div><textarea rows="2" placeholder="Ваша мысль…" oninput="hn(${h.id},this.value)">${esc(h.n)}</textarea><button class="x" onclick="hd(${h.id})">Удалить</button></div>`).join(''))}
-/* ---------- вслух («Театр») и «Свеча» ---------- */
-const ps=()=>[...TX.querySelectorAll('p[data-i]')],V=()=>{const a=speechSynthesis.getVoices(),b=a.filter(v=>v.lang.toLowerCase().startsWith(B.lang));return b.length?b:a};
-function vis(){const h=innerHeight*.3;return Math.max(0,ps().findIndex(p=>p.getBoundingClientRect().bottom>h))}
-function lit(i){cur=i;ps().forEach((p,j)=>p.classList.toggle('on',j==i));const p=ps()[i];if(p)p.scrollIntoView({block:'center',behavior:'smooth'})}
-function go2(){halt();B0.classList.add('h');cur=vis()}
-function tts(){if(mode=='t')return halt();go2();mode='t';pill();say(cur)}
-function say(i){if(mode!='t'||pz)return;const ch=B.ch[C];if(i>=ch.p.length){if(C<B.ch.length-1){show(C+1);return say(0)}return halt()}
- lit(i);const t=ch.p[i],dl=S.tt&&/^[—–]/.test(t),id=++ssn,q=t.match(/[^.!?…]+[.!?…»”"]*\s*/g)||[t],v=V(),m=v[S.vi%v.length||0],a=v.length>1?v[(S.vi+1)%v.length]:m;let k=0;
- (function nx(){if(id!=ssn)return;if(k>=q.length)return say(i+1);const u=new SpeechSynthesisUtterance(q[k++]),w=dl?a:m;u.lang=B.lang=='ru'?'ru-RU':'en-US';if(w)u.voice=w;u.rate=S.rate;u.pitch=dl&&a==m?1.35:1;u.onend=nx;u.onerror=nx;speechSynthesis.speak(u)})()}
-function candle(){if(mode=='c')return halt();go2();mode='c';B0.classList.add('cd');lit(cur);sched();pill()}
-function sched(){clearTimeout(tm);if(mode!='c'||pz)return;tm=setTimeout(()=>{if(cur+1<B.ch[C].p.length){lit(cur+1);sched()}else if(C<B.ch.length-1){show(C+1);lit(0);sched()}else halt()},Math.max(1800,B.ch[C].p[cur].split(/\s+/).length/S.wpm*60000))}
-function pzt(){pz=!pz;if(mode=='t'){if(pz){ssn++;speechSynthesis.cancel()}else say(cur)}else sched();pill()}
-function halt(){mode=0;pz=0;clearTimeout(tm);ssn++;try{speechSynthesis.cancel()}catch(e){}B0.classList.remove('cd');ps().forEach(p=>p.classList.remove('on'));amb(0,1);pill()}
-const rt=d=>{S.rate=Math.max(.6,Math.min(2.5,+(S.rate+d).toFixed(1)));ap();pill()},wp=d=>{S.wpm=Math.max(80,Math.min(600,S.wpm+d));ap();pill()};
-function pill(){const e=$('#pl');e.hidden=!mode;$('#bt').classList.toggle('on',mode=='t');$('#bc').classList.toggle('on',mode=='c');if(!mode)return;const b=(f,t)=>`<button class="ib" onclick="${f}">${t}</button>`;
- e.innerHTML=b('pzt()',pz?'▶':'❚❚')+(mode=='t'?b('rt(-.1)','−')+`<span>${S.rate.toFixed(1)}×</span>`+b('rt(.1)','+')+`<button class="ch${S.tt?' on':''}" onclick="S.tt=!S.tt;ap();pill()">Театр</button><button class="ch" onclick="S.vi++;ap();pzt();pzt()">Голос</button>`
- :b('wp(-10)','−')+`<span>${S.wpm} сл/мин</span>`+b('wp(10)','+')+['Тишина','Дождь','Ветер','Камин'].map((n,i)=>`<button class="ch${S.am==i?' on':''}" onclick="amb(${i})">${n}</button>`).join(''))+b('halt()','✕')}
-function amb(k,quiet){an.forEach(n=>{try{n.stop()}catch(e){}});an=[];clearInterval(fx);if(!quiet){S.am=k;ap()}if(!k||quiet){if(!quiet)pill();return}
- ac=ac||new AudioContext();const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;l=(l+.02*w)/1.02;d[i]=k==1?w:l*3.5}
- const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;s.loop=true;f.type=k==1?'highpass':'lowpass';f.frequency.value=k==1?1500:k==2?450:800;g.gain.value=k==1?.1:.45;s.connect(f);f.connect(g);g.connect(ac.destination);s.start();an=[s];
- if(k==2){const o=ac.createOscillator(),og=ac.createGain();o.frequency.value=.1;og.gain.value=300;o.connect(og);og.connect(f.frequency);o.start();an.push(o)}
- if(k==3)fx=setInterval(()=>{const t=ac.currentTime;g.gain.setTargetAtTime(.5+Math.random()*.9,t,.005);g.gain.setTargetAtTime(.3,t+.04,.06)},150+Math.random()*350);pill()}
-/* ---------- статистика ---------- */
-setInterval(()=>{if(B&&B0.classList.contains('r')&&!document.hidden&&(Date.now()-ia<90000||mode)){const d=day();st[d]=(st[d]||0)+5;js('lm_t',st)}},5000);
-try{speechSynthesis.getVoices()}catch(e){}
-ap();home();
-</script>
+<body>Антон Чехов
+Толстый и тонкий
+
+На вокзале Николаевской железной дороги встретились два приятеля: один толстый, другой тонкий. Толстый только что пообедал на вокзале, и губы его, подернутые маслом, лоснились, как спелые вишни. Пахло от него хересом и флер-д'оранжем. Тонкий же только что вышел из вагона и был навьючен чемоданами, узлами и картонками. Пахло от него ветчиной и кофейной гущей. Из-за его спины выглядывала худенькая женщина с длинным подбородком — его жена, и высокий гимназист с прищуренным глазом — его сын.
+
+— Порфирий! — воскликнул толстый, увидев тонкого. — Ты ли это? Голубчик мой! Сколько зим, сколько лет!
+
+— Батюшки! — изумился тонкий. — Миша! Друг детства! Откуда ты взялся?
+
+Приятели троекратно облобызались и устремили друг на друга глаза, полные слез. Оба были приятно ошеломлены.
+
+— Милый мой! — начал тонкий после лобызания. — Вот не ожидал! Вот сюрприз! Ну, да погляди же на меня хорошенько! Такой же красавец, как и был! Такой же душонок и щеголь! Ах ты, господи! Ну, что же ты? Богат? Женат? Я уже женат, как видишь... Это вот моя жена, Луиза, урожденная Ванценбах... лютеранка... А это сын мой, Нафанаил, ученик III класса. Это, Нафаня, друг моего детства! В гимназии вместе учились!
+
+Нафанаил немного подумал и снял шапку.
+
+— В гимназии вместе учились! — продолжал тонкий. — Помнишь, как тебя дразнили? Тебя дразнили Геростратом за то, что ты казенную книжку папироской прожег, а меня Эфиальтом за то, что я ябедничать любил. Хо-хо... Детьми были! Не бойся, Нафаня! Подойди к нему поближе... А это моя жена, урожденная Ванценбах... лютеранка.
+
+Нафанаил немного подумал и спрятался за спину отца.
+
+— Ну, как живешь, друг? — спросил толстый, восторженно глядя на друга. — Служишь где? Дослужился?
+
+— Служу, милый мой! Коллежским асессором уже второй год и Станислава имею. Жалованье плохое... ну, да бог с ним! Жена уроки музыки дает, я портсигары приватно из дерева делаю. Отличные портсигары! По рублю за штуку продаю. Если кто берет десять штук и более, тому, понимаешь, уступка. Пробавляемся кое-как. Служил, знаешь, в департаменте, а теперь сюда переведен столоначальником по тому же ведомству... Здесь буду служить. Ну, а ты как? Небось, уже статский? А?
+
+— Нет, милый мой, поднимай повыше, — сказал толстый. — Я уже до тайного дослужился... Две звезды имею.
+
+Тонкий вдруг побледнел, окаменел, но скоро лицо его искривилось во все стороны широчайшей улыбкой; казалось, что от лица и глаз его посыпались искры. Сам он съежился, сгорбился, сузился... Его чемоданы, узлы и картонки съежились, поморщились... Длинный подбородок жены стал еще длиннее; Нафанаил вытянулся во фрунт и застегнул все пуговки своего мундира...
+
+— Я, ваше превосходительство... Очень приятно-с! Друг, можно сказать, детства и вдруг вышли в такие вельможи-с! Хи-хи-с.
+
+— Ну, полно! — поморщился толстый. — Для чего этот тон? Мы с тобой друзья детства — и к чему тут это чинопочитание!
+
+— Помилуйте... Что вы-с... — захихикал тонкий, еще более съеживаясь. — Милостивое внимание вашего превосходительства... вроде как бы живительной влаги... Это вот, ваше превосходительство, сын мой Нафанаил... жена Луиза, лютеранка, некоторым образом...
+
+Толстый хотел было возразить что-то, но на лице у тонкого было написано столько благоговения, сладости и почтительной кислоты, что тайного советника стошнило. Он отвернулся от тонкого и подал ему на прощанье руку.
+
+Тонкий пожал три пальца, поклонился всем туловищем и захихикал, как китаец: «хи-хи-хи». Жена улыбнулась. Нафанаил шаркнул ногой и уронил фуражку. Все трое были приятно ошеломлены.
 </body>
 </html>
